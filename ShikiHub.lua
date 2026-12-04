@@ -373,7 +373,7 @@ do
         BackgroundColor3 = T.bg, BackgroundTransparency = 0.04, BorderSizePixel = 0,
         ClipsDescendants = true, Visible = false,
     }, gui)
-    mk("UIAspectRatio", { AspectRatio = 1.6, AspectType = Enum.AspectType.FitWithinMaxSize, DominantAxis = Enum.DominantAxis.Width }, main)
+    mk("UIAspectRatioConstraint", { AspectRatio = 1.6, AspectType = Enum.AspectType.FitWithinMaxSize, DominantAxis = Enum.DominantAxis.Width }, main)
     mk("UISizeConstraint", { MaxSize = Vector2.new(620, 390) }, main)
     corner(main, 10)
     stroke(main, T.line, 1, 0.4)
