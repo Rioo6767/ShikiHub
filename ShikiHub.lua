@@ -128,46 +128,157 @@ local gui, info, addLine
 local recBtn, playBtn, nameBox, saveBtn, loadBtn, delBtn, copyBtn, listFrame
 local U = {}
 
--- Logo ShikiHub tertanam di skrip: ditulis ke file lalu dipakai, jadi semua user melihat logo yang sama
+-- Aset (logo + ikon) tertanam di skrip: ditulis ke file lalu dipakai, jadi semua user melihat yang sama
+local ASSETS = {}
 do
-    local LOGO_B64 = {
-        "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"
+    local EMBED = {
+        macro = {
+            "iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAH60lEQVR42u1bW6gVVRj+/tn7eFA62dFSrEMomOW9xM",
+            "tDCFkdfJF6kR4TLZ9CMPI19L1ACHsRynwSyR4EibQwIrpZ2k2tpCIrU0sUtbycvWe+HvyX/S3Xmpk9e2+P5VkwnL33",
+            "mVnr/7//sv7LGmBkjIyRcTMPGa6FSV6ztojwfwkAyQRAol8zAAwxq/eJXgSQdRsU6bKEawDSCLP9yqSj46yIZIH76g",
+            "pE9p8AwElRRFLz2wwACwHMBTAHQB+Aqd6jxwGcAPAzgC8AfARgv5tHAU3svDfUICkka+b7AMl1JD8k2WS1cYjkCyTn",
+            "eOskNxrzlvFZJF8ledZjpkmyoX+bJDPvSs09Df3NPruH5GBozeFmvq5/J5B8ieRlQ3jDMFtlpDqHHW+SnOXMLbSbXE",
+            "+VT/TzUpLHPImFmA5JuhHQjNBzTX2WCvJaz+8MG/PrPYlnEeKbFSQfAsPOs53kuHZAkIrbWyIiKcnNAFYDSHUuSwR1",
+            "z7e2egHAUQC/AtgHoGn+NwfAAIBpAMaa31OdV7y5UwB1AJ8CWCoiZ0gm3douQ5LfrFIYCkgqNZ8vk9xJciXJu53PyF",
+            "njDpKPkdxC8kRE8jRrk+Q+jSu6aw7O8xrmGzkqOkTyFeew/FiBZN27ar5DIzlRTeykAdYHu2FAGK9Ckm56+w0e+r6D",
+            "I8mPSS6ywCmThV7bxRPe1nonyW0RDbO0vN2VLdJIflAZ9R2UZX6jAavejkoqGHXz/WkTX8RA2GAF1jG7J9lvbDKNML",
+            "86FBV2iAYH6kKSpyMguG10ccc0wUh/U8QZNT3me8rYoLPVVmyWZI/+XaAg+D7BAbKfZG/bgZLx+Peq2qeBEJUkN1oC",
+            "W7HvgJ+QkiAsjzhiR9OKtrXASH9rQPoO7QNliPcJ0Wdu02t03r05ILwcoSsj+S3J0ZV3BfcQyUkk/zRJi7X7SyQfKC",
+            "La2O8oko9rsnRI1fg0yaMk39BYYUJRnG80qY/k954fsoAsq6wFhuh1AVVzC2wt8rgGyKUkD5YIg0+SXJNXOvPoezKg",
+            "Bc4Z7qocHKkEEt3T7QJOEy6ob4jm5y648fKFpudP/ATJxvnRwMbsTr0kD3tm6TT1HMlJeUAWOb9pGsqGHN+uPPUKBE",
+            "7NwLbFSOZ3NbDJ21LNGs/laOmKluMCM/HKiHqR5Ao/UAk4z0cNQ63WBFxdYX0MaG+XuuSt0fDMtFYFgE3eZG6BCyTv",
+            "CqmW2dtHk/wuErCwpCakCt70mC0bU9jvrWV3qWhsEnMOLqWc7qXNror7E4BTJCVQ8U30t4c1tU1z1ilK1TMAPQCeyq",
+            "HXpcBferQ7micDGCMiDIGQFGhBXwSAoyJyuaCesFzvb6eu7+hbpnt/mlPTOBJiQ2sGt8bqH0GVUkRvVQmGADgQel4R",
+            "zjSweTBQJKkCAAFMAXCPSjEJMBmiyTVX+gJ8FGuAqeiExlBUb6+o/2gAEzrUeyCAUQDuLJhvKGeOrEjF8hav8hzaVP",
+            "0q8yVVnk0KnFAsuSnqzjQA/NXB7lUK4HzBfXk09bQEgNryRQC/eAiKKWBeg6zaaE1EzgP4rMCMykpdtGV2MKLOPk2Z",
+            "9+xFLcIGNSGJ2LCIyEUAJyMATHFNyxyvvLMD9p/q2ntF5IKCG1PnaRFahgD8VhoAj4ljEQCmAhgb2VtT/W0XgDPGG1",
+            "dVfwGwpYSDmxvZsU4CGGo1EHI374sEJ7cAWOR6BAENSkTkDwDP6/+bFZhvaE/hdRF5V6WfhrZsTXhmezw5AA6qNiel",
+            "zxqYGHt+oArkwuLXCpIhlw/sMLF92XzAJUM/khwXqw0UpMSOzmcrFUk1xu7VyoqfamYkfy+RrooWU9/yCEsjzZSGWe",
+            "cIyfl5+bwR1N4AAJmCfl+lmoBB98WcVDO3BG2B0bT4coDpEBjbSI4vYN5p2EOBhMsVRD6pfJ7AoDszpw9wStviSQ6h",
+            "YqpCsxTQQ4Hq8lFthw2W6foaAb2Xk7KvbqtHUKBi7vP2khXhmlcpmk5yiV4LSI7xqlFSgvlnIqqfqXBub6tVZtRsSU",
+            "FPYGVJEJKC+mGtREXY0TSb5PnAmYKGZ57tNUeMFuyOoN3UqvGCMiB4RYyauaQFgfST/Cpg+86nHO9Yo9QrO4VOcTgC",
+            "TlsQOt2hNWrfr53gkEY2OtYUiSC/NtIZtiA8YYluFwjVDieEeVriymN+h9OubnWIdxSAQD0sNdYDImkxBvnXMyTXaJ",
+            "k7zxf9qBrS+TMCXpd4X6QvZzs032lVuTfQ0al79l8zByX8KtMgyXdyzgZY7ZtfuRHSoj+wIAwVHGT6WrtLM1pYZ0DB",
+            "21Nw8qwZ8D8tqX6VQ1KJJiD9AHYDWKCJS08gSyP+OSTVBPA5gEMAftBEq+Hl85MB3A9gninIhg5bufnqmnEuFZFPSd",
+            "ZFpIluD08T3jKq2Cx52LHMiB2ty8x8R4zk67iew3NQfu8vzTnsaA9GpuZqFJwszUK9w45ud1Udo35+xDRSWXDys9Xu",
+            "kNWEYyRXhULsYRsmSOkhuUodX+ygdJYj4VinmHo+aUOZ8wPDBYJNdkbpYcedZu9mJBVOc3qHTZIfkFxNcmI3pN7pcP",
+            "WalxpIDgAYBLAYwEwA9wDoBTAmUAA9pxXgbwC8D2CPiBz2GO/oazTSLd/g2lr+2V2StyH8xsgJXHlr5LwHoJurK+8P",
+            "yXXaLVyPrxQTKmlBF98Vum4ARLRDAmtf7SQPx+tzI2NkjIybc/wNFNYDG+Cy0TUAAAAASUVORK5CYII="
+        },
+        auto = {
+            "iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAEN0lEQVR42u2ay4tcVRDGv7p9EyTxwWCYWQhC3IiLAc",
+            "GAZqEkkEBAggEFBUHiRt05/geThSuFgK40i5hIJIvg3sfCjYKvhaPgKoqCYhInQTTx0d335yJ14HDpx52e7tPdp1PQ",
+            "nEvDzDl1qr76vqrb0i2bPQOKRXbeFt55YN/CZQHQ8vUIcDYVFIoZijzAXZLelfTLLJ0vxQWUvp7nph2Ns2JRnH/Zna",
+            "+AAwtxARHu9wMdoAv8CdybPR0CBWDACnDJI48/35E9JUbR/9Ad/9fXT/1ykkS/mBbuzawLrEs6LKkjKeD9NzOrJFnu",
+            "kT/sEe/42vb1RFwcs8oAT+sKWHG+J4p0WK+lPFOR0HmTVJgZ7vyKpCo6Q7iAjfAnufL9yVrKB+6vgBvAA9lRYIT7p3",
+            "o4T0SB14A7s6LAiO/vA6662KlqF9D19QtgR8roFylw75/3JC3VCp9qeP/LzNo5FcGWmXUkvS7p4Rrf97qA72oFcX4v",
+            "AGiZWQc4LmnNnR/G7b+mvoBJ8r2AVeB6H9z3qgFHUneBxYRwb8BuSeck7eqD+9hMUlvSldQaoJwU7oE3Ja02SP1wOX",
+            "9L+sn1gm2HCbzuTFXsPN+H7wel/8VpnNnGiXszq4B9kj6RdJtDbNgeQQ5fdIlc+HdNz0btf5WS3jCzTcBcek9e57vg",
+            "WQJ+qEU2tZ0FyqaFtBwz7k9J2tuQ8npFsjvi/h3PuPNm9pzXD1Ljfm0LuB+nhXnChmdgkayPiJqcR/wgnSF8P26rHG",
+            "pXgdVRNESxHdz7cGPJ+T4UvFQqDk/9QtILZvZtGLWlTv0LtVRMZf/5uubn2DENvl+fEu7Dfu+knB/2G2qmdj7Q6+fA",
+            "ru0WPdui84FeliV94ysJZ4tBIF2RtGpml4MAS9YLmBnAGR9qtr2/H+UAxQhFL/QNx9z5Vsqi1/J0e21KCi8U2RfH2T",
+            "LbCPh/rEF7OyjqlWfPaVdvTZVeKektM3vJ6W46Hd+YsunQFqgzFNmPQsUfp9IrR2WBbezXlvREw8FH6O5+lPRMeLOU",
+            "pMObYNdYAl816BjDy5Lr3mLP98uS6Bdge4A/ai9EBqX+8eRiZ8IC6qBHvttA5q4nl7kJ5POJIQoyfH8hG+dro/IPBj",
+            "BAyIovvbe3LN4RRvjfDfzcpwCG3v53YO/cF70+0X+oz0uSKkr9QymLXqobDvs86s91/d51vn/FzD6ee6U3gAHe74H/",
+            "8Pz2ODX+LAqgncD3NfwH5z+LRuuWm/MB//f7bwGr2iVcApbDBaQ+X5Fwj/2Sdrq+D1r+hqSjZnb55qhh9MHGPOD/TC",
+            "R08pK5DfDfAr52p//x9WRWSm+IALrHfwXemWRvP8vp/2REexvA3bNS8SddBIODD3rh25T0rJltetFDOVuPBuhY9kWv",
+            "B/5vd+dfzb7o9cH/01FvX2pRLEr/x4HlOCtu2SJZNlOdXO1/nGEdz5yw6pMAAAAASUVORK5CYII="
+        },
+        log = {
+            "iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAFdElEQVR42u2aT4iVVRjGf8/97khK5j+iqEAKClqYaH",
+            "8gc2EEWRtbGAZFENnCFsHookWIfzZtE6EgQiFXYbkNCwVLqMhKgpDMqEW4itLSAp1779PC99iZr29m7p25Ot+d7gsf",
+            "3/y5c+a8z3ne57zvew4MbWhDG9rQ/r+mbj9oW0Cjl7+ZJTNgSZ3+jGbLdnPQVtZ2YbsxIwbYbiQkbS8EVsWzuFcGXY",
+            "dVFzAGfAmcknQ2ASGpPS0Ek+O2d9n+xYNjf9jeb/ue3JeuGZBQs70K2BerDtCJp87WiAfgd+BlSQcnYoImor3tFcAn",
+            "wJKgVjP7vGsu7AbaMWeAFyS9WwWCKpRewELgOLACaGUDtQdgJ2gDRcZYA5eANZK+zXWNzLGr9Anqbwvnx4CRbLA08L",
+            "kM6Tqt+k0xxySKjQBkAbDX9roJQ8C2JNn2YuB74OYspjrxPgjsAU7XMAwE3AI8C2yPOSdGJ1Y8IumzSj3IVH9tKGk7",
+            "3q14vz9AOcDW0tzH4r09ft+sCoHEhgcyyqd4bwGvh0Y04/u67gAC3gK2AXdk4QBwf1nEqzK8ZaUEowGcB36KEGlJqu",
+            "su0A6Ra9k+HQDk2/bSMgBVqWJrgvgqBiwbLrrxrdFDeuwBA8Dd+Nbos/iomwKkTtbso/MpwXCIJTXWiv4ywHYz0ue9",
+            "tndIcghmMecZEElFy/ZG4JX42XJgVNKFAKc1JxkQtG/bvhN4J7acy8CLwBHbdwc4zTkHQMS5bS+JFHlJ/GpebDcPAV",
+            "/YXh8gNJI2zBUGJGdWxEOWdDQj/14KHLY9KqlTR12YNgCh+JL0KbAWOFNKk4usLn/D9j7bCyNkmnNCA0L5G5K+Ah4G",
+            "PgoQOlkOXgQoZV0oBh6ADIRC0m+SnohyORUleUjkuvB4MEEDD0CA0I4ssJC0FdgMXIzxPYEuPBia0Bh4AFLWl+Jb0n",
+            "5gHXCilJcX0WUSsHOK2mOwAKiwU8DPFYVJ6tAsqkOR1e9iaCQEbhXwObAp6ymQtakK4M05w4As/sdsbwKOAitD+NL/",
+            "SB3lAtgh6b3oQ7ZnE4B+1AKpCmzb3gnsyhxuZo2IJle6yVvioCI/dtN0dWdWAYgV7EQn+e2gfL7S8G9r/SSwWdLJCJ",
+            "Wxfjpy3QGI7cu2VwIHgPsYf4jiiPmRqBW2SDoXu8RYaawbgPmMb2BO1e0RcGGmlWY/UtK/geXhfJHRv4hnt6Rdeelc",
+            "6iO0gFHgVcaf6nQDwFPA8WmfAM8EgCwDPBO9gCPhQFr1PN4LoDPJJBdk1WQvNjLbtUBKfI4Cu2P1Urw/Fs6PSGpPEe",
+            "ftWNWxeE/1tLOvZ3cXSIWNpF1x9vYX8Jyk81XxPgml2/F0owGd2gBQ6gNskPRnVbxPYTfGXHqdz7xaAJDonTnfbYKT",
+            "gPswxLTTZVgmETwz03S6r42JXtvhKRGSdAw4NsPmzDUHQN0yYZo5xXQEeTJx1XQB0CQidU0sVrDfd49a3fhWhfrlCu",
+            "fnA8tiP6/t0Ve6zBnzvK3C6cuTMSBR6esMnFS7zwdekvRaUnhqelga2/J64N5MVFsx328y3zqVAmb7dtsX44ZIJ7st",
+            "0rY9Ghcm68qAwvaTtn+NuXdKN0U2ZAv435jI7gceAJ4vFTfJzgI/1BSDW2Pl860yseBHrpxfXBq3dVdVeMBd0c9bVN",
+            "KKTp01oBTK6eZYK9LzpyUdKhdOVRclEws2Ah+Uqrs8Da2lBJQWqxMM3iNpa1XV2JigwCkkHeJKe/tCON/JxKTOq9/K",
+            "mjLjnO9pq82uza22/bEHz76z/UwW2r1nSzllbK8BHgVWU//r8ieAw5Iuz6RZclUY63is3QuLZ5TflwZTv+rwayiCaY",
+            "6dQbijNLShDW1oQ5tN+wcm9KuP4cDyswAAAABJRU5ErkJggg=="
+        },
+        search = {
+            "iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAFh0lEQVR42u1az48VRRD+aua5hAhZBRQwXryAi4ZocF",
+            "FijL+yEj2of4EBkiV6IzHhKjHxn4Bo9ODFhDsKMTEaTdYjEQT04MEfRHeXXRdU3pv5vFTHouye3cfOzHvsvk5eZmd2",
+            "prvr66rqqq8aGLVRW9dNmuyc5C39iwjXNAAkMwAZAAKgiJQRQDIdlwDKQYMiNa1yFhOG5LgBBCJyLfJ9PkggZJXC5y",
+            "JSmPs9AF4C8AyArQAeAZCbT34AMA/gGwCfApgJ35PsACiG0Uyiqx7sm+QYySMkvybZZX/tO5InSG53ZjTUwufm7yMk",
+            "zzuhuiR7+ivdLzzv6n1ovykQ436MoRSe5AMkzxgBeiQLJxQjAPhWOK25RPJpYxJDJXxHr5MkfzGrXSSE6lUI3HOAlA",
+            "aILsnpoQLBrPwkyTkzUTot8Kt8g+S8fnMtAkivoo/pNsxBViB8JiIlyf0AzgC4F0BhvDsBlOb+PIDT6ukvAljS57nu",
+            "Co8DeAXAC/qMbi62v6MicsrvNm2ufKYefzvJq5FVsyt+juTUSleM5F6S7ye0oTT3UwNzjCRzBeFsRO1L8+yY9xfmWz",
+            "G/XP8n5t2DJH82PsL6i1J3iB3aVzYIu38jIXxJctZ47ayfVdL3g2PdSXImAkIY88NWtcCs2BjJ71XYwqlnj+QBff+u",
+            "GnaXLSR/dCCEcf8mubu1QMms/qGIfYa/j61W+AgIT5H8x8UUYbyPWtMCY7szziGF6xd179MGhPfcWMHclkjuiKXZtQ",
+            "uv14dV9UrnmEjyubpXQwHP1BT+cNFjAONw3cBnFc9eBrBB93zo3pzpPv+Vxge17c2aBYqIzGkcIWbs0F4zsUJjAITO",
+            "n3UBSiA3PhGRXuLbulikjw3gdp5PkNwkIkVdZpDF50ABsC3x7rd1r4JpgRgJEWTmxtkMYGOdA2YefaWxxgHsMu9Qr3",
+            "8CuOA0AnWagYI/D+CSGUf0ugnARMXi1aIBQe1j21sXwGLTLJWa2GJivp3GNMCrYwKYtsLRrI95NaIBeeJ54zm6bsWp",
+            "LTZvDABjg4sArhhnF2xwHMDuOm0w4YM2O1sPc1hy82pEA4INzrqBgjN6rC5KvWI+DynvQDOOAPhLHWSjAKS2uzCR11",
+            "VLygat4FU1tcLZ/QUA1zUIY1P2FxKhAxr6FhHubiKErg2EwmORrDCkxcdb4QpNKnzFpcI+M2siGTqUYIi6JHe1khKb",
+            "ybwTmUzQiqm6QHDU268J0D9vjRUyhMg2kr+7/LwwxYz7VwuCZZIM9daLZKDPt80KhUmdiFBiYVIzJLcYHlD6BLlj7k",
+            "9WkC9ftsYGRZzSuDqlMkJakuTlwAsaIjWPgWH6tOW1nabK1IvwjjfU6eatM8OGHHnSAFBGVugmyXeDSUQE/p/tktxA",
+            "8rBhhFOVpJtNECG3YwrTiQqQ1YqrJE+RfJHkfZG+7iG5X53rxYoKkdcCNlUuk5XuCiLS00mc1ADFJka+OgQACwAu49",
+            "bK0B7HMxT478QIXOSHSN+hUtTRaLVVTeg4TWCkzF0mCqaMVH2KRJ2wrPiGAy2cGhAOmgpxqjBq6we9Zd4pEkzwUIJg",
+            "zwh8oDy+BSJ1VoDuoISvLp8luU8d43KgDgcI+vejCsRCwosXkZzCmtBnIao0fU7fCSCIA+JBXb3TJH9KnAe4rpHlOZ",
+            "Jvk5xwEWEW8TWNglDHMblMOQR7WmwjgLvV6/tTYosisuBo8Mx9H9t1Mjff4dgd3Ap2VhKtmXezPnad4TWHimQqd7+s",
+            "z3zhzgWhwfhjBMIIhBEIIxBGINwmCLIeQQgh+FvLxR5rFYSQdC0o6yzrSROCCcySnGydWB0gCPYY/tyaFn4ZxsqufA",
+            "drvRkQ3lS2ed+6Ed6l5yC5dc2rfVU2um6F9yCM2qhVt38BanMNNcyMqb0AAAAASUVORK5CYII="
+        },
+        chevron = {
+            "iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAACYUlEQVR42u2aPW4UQRBGe34IECQLGZkP4MTClshA8g",
+            "m4ABJgfBynxmdw4oDICQnJOrF8CCJjIQIkvDv7SKrlUmuHmbWxtP66S1pNa2aT73V1VXV1h1CsWLFixe7PgBqoshXv",
+            "xlVu4lt7bgEvUiDq4h/Z8yXwGzgHJllAcDO/A1xxY1NgYjGhll7zwHvglwnvgGsbH9v3Ri4mOPEf3Kx3bjyz55EcBK",
+            "Cx5xsTeZ2I14YAVLa2nwKfTeSc5ZZCqGUguPFRInYIQqvkCXE5nLrlsMzi+wOfOlVK3xp4bqmvzxMW7v2eT6FKGWEy",
+            "AkJXINwEzCwgzHOGcJErhJgZNt3+oPtHTFgAr1QhbA9A6Oz3A9hWg9CuAAH7T4HgIDSKEC6d22cFIXaNdl1mWAxA2F",
+            "D1hL0BCDE9nsm11lx2GAthCjyTarev4AmxlP4m11tcAmHRAyFuo99KxYMEwjvgT09miN7x5X8AWFcXOg8hdCGEKoRA",
+            "z3+eRG4SAIC2qqq55fuvIYTH9ikNdNi7kzWfxHupDmMm+G4N2OrBZ4IVN0mxINqRqAVusUO8dCWxjPiNET2C6Pq7vo",
+            "xW6RKdZdUlumOfsFEUP8t55vM4MHGnRUPi/ft9lYDnzwuPR54XHqrMvBef14nxHcU3CuLrkeLniuLbLGfeR23gYGTA",
+            "O1USnzY4ZwO9valdpKgVNjfpNbluhHiNFnfPNbk8xPuov+Sa3KKnr693bzi5JneYQIjiL6QvTSfFz37i9lfApsS2do",
+            "WY8NHE/5Q73R0BIRZDn4DXEpub26ZG2TU/djlkK75YsWLF1t3+AnVmG5n4LqckAAAAAElFTkSuQmCC"
+        },
+        logo = {
+            "iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAHIklEQVR42u2da4hVVRiGn20aDonmSIZoaqJoWEJ0oV",
+            "CDQIkyTYocSbEyyPqRBVqSFkpQ2G1AieguilJkhV0Q0im7GJEVBWZYJA4ZUhSaFVmW7H7MHjqIc2afs27fWvt7f+mc",
+            "c9Zea73vd1lrr/3tLM9zFNVFH50CFYBCBaBQAShUAAoVgEIFoFABKFQAChWAwi/WqwCqieuBHFgAjPV98UzvBQTFyS",
+            "Y/Uw+QPl7sgXwNARWx+rl1Pn9EQ0Ca2A5MK8uLr071VV6CxXpdBlYAXzVJ/icaAuLGQOCIKTfqAeLEfgvkA1ySugAG",
+            "AqsTIn5s4e5HW2rv41RDwGJgTYiM1yF+Bwa44CclD/BOYSFrTvj7mIiJH1WMaYCj9t+L3QOMAfb18p2dwNQIyf8TaP",
+            "HhpWP0ACsLy9hX4rtTIiN+SDG2Fk/XGx+TB/geOEvqkscCvgXGBbhuJtkD3FBYRN4k+QDDhBPfvxjfOBKDiQC6k7pN",
+            "FvqxUfi6/mjgPjibn2ZCgKusUVoYGAr8JKg/WUgPsLTGzVcBvwojH2BECA+wH3s7W71hErA78CSPB/YKFeVxHNy97U",
+            "kAISx9L3BOwAmW7N0OACN9hYDzAg1yQqDrXiSc/MwV+T0JYDfVQQ7sEtq3VT4SY2kngkYAP3i4zuXAu8KtPug+wJ5A",
+            "A3/Ok9VLJX+27+VwT0lgmZs4sal/Ml03niRiD3BukMmuswzMExKA9CQvGCQeCRtisa2rBZO/BgG7n/U8wMt0PbfmGx",
+            "3AdLX68AKINQzcCjwtlPiJwNeSOpTagyFSrX4rMMNCO6OATpteROqx8H4Nfv9BweRnlsjPa8j3lgS2B5q09gYnZrlA",
+            "4u+3ZKUfuhR3mfMAUvOAV4DrEk7yLgA+q/P5o8A9VRRAP+CYUOJnAm95zGWMhRbbo2H7hZJ/pCDDlPyNvg2ujADmBp",
+            "rU+2r+PQy7j13ZxCDgdMM2usc3r8Hf9fcRAkKHgUPAYIHEbwbmBF66vgnMSlkAUmEjyVsNLAvdl7IbQUcKV1d1zAZe",
+            "txB2j0sZUNkkcJZyT2aB/L8dkD/WhwA+qDDxl1pw+dcWYfRUB/17yUcOUMU84DDQGjjJc54HNLIP8EWFyG+xQP6TMR",
+            "hNIwKoQh6wobCmvwznNAdu99jvyT5CQOphwMbSLtT8NB2utEoYLLJA/tLAxtH0RlmjB0K2AlclQrytZ+2i9oqNeoA5",
+            "iZDfaoH8H4WR39SuoqT6AD7wOXChYRtXFp4wiTymSsWiY07yxIQA6LoLFhO2WCD/hVRXQM1WCcsrYvWnAX9ExOedwF",
+            "oVQNcmzFOGbfwLnJJ6qEsxBzC1+jYMb7CkngMA3C3U/ZmSn1eJfBMBPCbQ6tca/P7xhJK8hkrwm5SKlTBhVwDbdGnX",
+            "fBg0uRcQ8ljTL8UgTcjfjp51NBLA9EB9bgXOMPj90IL4aQnz2s+HAHZ4HtSuwuoPG7RxCHkVQF1gnY8cwGf8NM3uhw",
+            "EHK+bdM9ceAOBtx4PYYoH8nytIPr48gI3347my+pCVziSgtUy4NPUAvzno+CrsbOjsq7hxv+HDA9jOA0yJvwx4Xx17",
+            "+fm0cSbwYQtt3GzJ6qWSL6IknCsPYOoFbDx182okVuh742kK8JFrD9AsJlqyeqnkPyPA6nudmxAC2FNMjEm9vDbkF4",
+            "JcdJK/+y66daavEHAL5Sp9p34u7yFghbD+Zz48wPO9fL7ZAvm3RWD1KwT26xofHqCeslO3+nZgieCx1H1szGYOcOLb",
+            "tpZbIH9lBFa/xHCeXGOwLw9QW78vdatfByxs8rchXleT+fAA/xSuxpT8eyOw+oUGv98RoM9tPjwAiVv9JmB+xOPMpO",
+            "wDnAzLIrD6+SSIPkKsfrXQ+dmAm928dhUALI7A6m901PaSAONZJikHkEy8rRKwUeQBvj3ATRFYfSpFMEqhr1o9EObF",
+            "jZ0IqH7eR62eFsK8tfOuANd81ncOIJn4TuBsASugoHmAKw8wUDj5rQLI942tPpPAB4ROwkHMny6KlfgZvpeB0jzAOO",
+            "A7YX1aDyxw1PZOYGqv8aACArBVENIFBtP1vKJNHABGSlgFSKi0MQnZZXBshqLu8DaykR+lvArIiAO5BeKHS94H8I3p",
+            "EZEPzT9beaAY53CTi7sWwMEAVt8RmWAbPVzS2YyrDyWASZ4mcVFkVl+L1xqM8Vb3L3zcDcw9WH3sqDdHTu9TxJwDPJ",
+            "EI+T3lAR3F+Jzep/AhgAmOrP6OhBLX2lvQ3Q/ReCnC5UMA31hsqyMhq6/FNv4vjOH1PIKvE0E2LjIINxVJKg1fOYDJ",
+            "WzqOFpah5EfsAZr1AucDXypN7iB5nzxTetIJAVD+dXMzlfw0Q0CZMKDEJ+wB6uFiJb8aAph3wv+PFcR/qlRUIwTUho",
+            "FSpUwV6YWA0VTvYKZ6AIV6AIUKQKECUKgAFCoAhQpAoQJQqAAUYfEfXcax04X8uuEAAAAASUVORK5CYII="
+        }
     }
-    pcall(function()
-        if not (writefile and CONFIG.LogoFile) then return end
-        local chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
-        local map = {}
-        for i = 1, 64 do map[chars:byte(i)] = i - 1 end
-        local data = table.concat(LOGO_B64)
+    local chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+    local map = {}
+    for i = 1, 64 do map[chars:byte(i)] = i - 1 end
+    local function decode(data)
         local out, buf, bits = {}, 0, 0
         for i = 1, #data do
             local v = map[data:byte(i)]
@@ -182,8 +293,18 @@ do
                 end
             end
         end
-        writefile(CONFIG.LogoFile, table.concat(out))
-    end)
+        return table.concat(out)
+    end
+    local gca = getcustomasset or getsynasset
+    for name, parts in pairs(EMBED) do
+        pcall(function()
+            if not (writefile and gca) then return end
+            local file = "ShikiHub_" .. name .. ".png"
+            writefile(file, decode(table.concat(parts)))
+            ASSETS[name] = gca(file)
+        end)
+    end
+    if CONFIG.LogoAsset and CONFIG.LogoAsset ~= "" then ASSETS.logo = CONFIG.LogoAsset end
 end
 
 do
@@ -194,7 +315,7 @@ do
         text = Color3.fromRGB(240, 238, 250), dim = Color3.fromRGB(135, 132, 155),
         line = Color3.fromRGB(80, 45, 140), olive = Color3.fromRGB(44, 48, 36),
     }
-    local FONT_B, FONT = Enum.Font.GothamBold, Enum.Font.Gotham
+    local FONT_B, FONT = Enum.Font.GothamSemibold, Enum.Font.GothamMedium
     local LEFT, RIGHT = Enum.TextXAlignment.Left, Enum.TextXAlignment.Right
 
     local function stroke(o, col, th, tr)
@@ -220,59 +341,40 @@ do
     end
 
     -- Efek animasi tombol (tekan = mengecil, lepas = memantul)
-    local function fx(b, target)
-        target = target or b
-        local sc = target:FindFirstChildOfClass("UIScale") or mk("UIScale", { Scale = 1 }, target)
-        local down = TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-        local up = TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-        local function rel() TweenService:Create(sc, up, { Scale = 1 }):Play() end
-        b.MouseButton1Down:Connect(function() TweenService:Create(sc, down, { Scale = 0.94 }):Play() end)
-        b.MouseButton1Up:Connect(rel)
-        b.MouseLeave:Connect(rel)
-    end
+    local function fx() end -- tanpa efek gerak pada tombol (hanya toggle yang beranimasi)
     U.fx = fx
 
     -- Kotak logo: pakai gambar jika ada, kalau tidak huruf "S"
     local function makeLogoBox(parent, size, pos)
         local box = mk("TextButton", {
             Position = pos, Size = UDim2.new(0, size, 0, size),
-            BackgroundColor3 = Color3.fromRGB(246, 246, 248), Text = "",
+            BackgroundColor3 = Color3.fromRGB(125, 55, 215), Text = "",
             AutoButtonColor = false, BorderSizePixel = 0,
         }, parent)
-        corner(box, math.floor(size * 0.25))
-        local fb = label(box, {
-            Size = UDim2.new(1, 0, 1, 0), Text = "S", TextColor3 = Color3.fromRGB(12, 12, 12),
-            Font = FONT_B, TextSize = math.floor(size * 0.6),
-        })
-        local img = mk("ImageLabel", {
-            AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 0),
-            Size = UDim2.new(1, -6, 1, -6), BackgroundTransparency = 1, Image = "",
-            ScaleType = Enum.ScaleType.Fit, Visible = false,
-        }, box)
-        local src
-        pcall(function()
-            if CONFIG.LogoAsset and CONFIG.LogoAsset ~= "" then
-                src = CONFIG.LogoAsset
-            elseif CONFIG.LogoFile and isfile and isfile(CONFIG.LogoFile) then
-                local gca = getcustomasset or getsynasset
-                if gca then src = gca(CONFIG.LogoFile) end
-            end
-        end)
-        if src then
-            img.Image = src
-            img.Visible = true
-            fb.Visible = false
+        corner(box, math.floor(size * 0.28))
+        if ASSETS.logo then
+            local m = math.floor(size * 0.2)
+            mk("ImageLabel", {
+                Position = UDim2.new(0, m, 0, m), Size = UDim2.new(1, -2 * m, 1, -2 * m),
+                BackgroundTransparency = 1, Image = ASSETS.logo, ScaleType = Enum.ScaleType.Fit,
+            }, box)
+        else
+            label(box, {
+                Size = UDim2.new(1, 0, 1, 0), Text = "S", TextColor3 = Color3.new(1, 1, 1),
+                Font = Enum.Font.GothamBold, TextSize = math.floor(size * 0.6),
+            })
         end
         return box
     end
 
     local main = mk("Frame", {
         Name = "Main", AnchorPoint = Vector2.new(0.5, 0.5),
-        Size = UDim2.new(0.84, 0, 0.84, 0), Position = UDim2.new(0.5, 0, 0.5, 0),
+        Size = UDim2.new(0.8, 0, 0.86, 0), Position = UDim2.new(0.5, 0, 0.5, 0),
         BackgroundColor3 = T.bg, BackgroundTransparency = 0.04, BorderSizePixel = 0,
         ClipsDescendants = true, Visible = false,
     }, gui)
-    mk("UISizeConstraint", { MinSize = Vector2.new(340, 230), MaxSize = Vector2.new(780, 460) }, main)
+    mk("UIAspectRatio", { AspectRatio = 1.6, AspectType = Enum.AspectType.FitWithinMaxSize, DominantAxis = Enum.DominantAxis.Width }, main)
+    mk("UISizeConstraint", { MaxSize = Vector2.new(620, 390) }, main)
     corner(main, 10)
     stroke(main, T.line, 1, 0.4)
     local mainScale = mk("UIScale", { Scale = 1 }, main)
@@ -299,14 +401,8 @@ do
     fx(closeBtn)
     local sep = mk("Frame", {
         Position = UDim2.new(0, 0, 0, 38), Size = UDim2.new(1, 0, 0, 1),
-        BackgroundColor3 = T.accent, BorderSizePixel = 0,
+        BackgroundColor3 = T.accent, BackgroundTransparency = 0.6, BorderSizePixel = 0,
     }, main)
-    pcall(function()
-        mk("UIGradient", { Transparency = NumberSequence.new({
-            NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.2),
-            NumberSequenceKeypoint.new(1, 1),
-        }) }, sep)
-    end)
 
     local bodyF = mk("Frame", {
         Position = UDim2.new(0, 0, 0, 40), Size = UDim2.new(1, 0, 1, -40), BackgroundTransparency = 1,
@@ -315,7 +411,7 @@ do
     -- Logo melayang (selalu tampil, bisa digeser, tap = buka/tutup menu)
     local logoBtn = makeLogoBox(gui, 50, UDim2.new(0, 14, 0.4, 0))
     logoBtn.ZIndex = 20
-    stroke(logoBtn, T.accent, 2, 0.1)
+    stroke(logoBtn, Color3.fromRGB(190, 150, 255), 1.5, 0.3)
     fx(logoBtn)
 
     local menuOpen = false
@@ -323,13 +419,13 @@ do
         if v == menuOpen then return end
         menuOpen = v
         if v then
-            mainScale.Scale = 0.6
+            mainScale.Scale = 0.92
             main.Visible = true
-            TweenService:Create(mainScale, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+            TweenService:Create(mainScale, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
                 { Scale = 1 }):Play()
         else
             TweenService:Create(mainScale, TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
-                { Scale = 0.6 }):Play()
+                { Scale = 0.92 }):Play()
             task.delay(0.16, function() if not menuOpen then main.Visible = false end end)
         end
     end
@@ -401,7 +497,15 @@ do
     }, side)
     corner(search, 8)
     stroke(search, T.line, 1, 0.5)
-    mk("UIPadding", { PaddingLeft = UDim.new(0, 10) }, search)
+    if ASSETS.search then
+        mk("UIPadding", { PaddingLeft = UDim.new(0, 30) }, search)
+        mk("ImageLabel", {
+            Position = UDim2.new(0, 9, 0, 7), Size = UDim2.new(0, 16, 0, 16),
+            BackgroundTransparency = 1, Image = ASSETS.search, ImageColor3 = T.dim,
+        }, side)
+    else
+        mk("UIPadding", { PaddingLeft = UDim.new(0, 10) }, search)
+    end
 
     -- Konten
     local content = mk("Frame", {
@@ -409,7 +513,7 @@ do
     }, bodyF)
     local pageTitle = label(content, {
         Position = UDim2.new(0, 2, 0, 0), Size = UDim2.new(0, 70, 0, 28), Text = "Macro",
-        TextXAlignment = LEFT, TextColor3 = T.text, Font = FONT_B, TextSize = 20,
+        TextXAlignment = LEFT, TextColor3 = T.text, Font = Enum.Font.GothamBold, TextSize = 20,
     })
     info = label(content, {
         Position = UDim2.new(0, 74, 0, 5), Size = UDim2.new(1, -76, 0, 18),
@@ -480,7 +584,6 @@ do
         }, r)
         corner(pillF, 11)
         stroke(pillF, T.accent, 1, 0.3)
-        local pillScale = mk("UIScale", { Scale = 1 }, pillF)
         local knob = mk("Frame", {
             Position = UDim2.new(0, 3, 0.5, -8), Size = UDim2.new(0, 16, 0, 16),
             BackgroundColor3 = Color3.fromRGB(235, 232, 245), BorderSizePixel = 0,
@@ -498,11 +601,6 @@ do
                 TweenService:Create(pillF, TweenInfo.new(0.15), {
                     BackgroundColor3 = on and T.accent or T.accentDark,
                 }):Play()
-                if not silent then
-                    pillScale.Scale = 1.18
-                    TweenService:Create(pillScale, TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
-                        { Scale = 1 }):Play()
-                end
             end)
             if not silent and cb then cb(on) end
         end
@@ -584,6 +682,15 @@ do
             Position = UDim2.new(1, -22, 0, 0), Size = UDim2.new(0, 16, 1, 0), Text = "›",
             TextColor3 = T.text, Font = FONT_B, TextSize = 18,
         })
+        local chevImg
+        if ASSETS.chevron then
+            chev.Text = ""
+            chevImg = mk("ImageLabel", {
+                AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -16, 0.5, 0),
+                Size = UDim2.new(0, 14, 0, 14), BackgroundTransparency = 1,
+                Image = ASSETS.chevron, ImageColor3 = T.text,
+            }, head)
+        end
         local body = mk("Frame", {
             LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
             BackgroundTransparency = 1, Visible = false,
@@ -595,7 +702,8 @@ do
         mk("UIPadding", { PaddingBottom = UDim.new(0, 6) }, body)
         head.MouseButton1Click:Connect(function()
             body.Visible = not body.Visible
-            chev.Text = body.Visible and "v" or "›"
+            if chevImg then chevImg.Rotation = body.Visible and 90 or 0
+            else chev.Text = body.Visible and "v" or "›" end
         end)
         return body, function(t) val.Text = tostring(t) end
     end
@@ -624,23 +732,15 @@ do
         local changed = (current ~= name)
         current = name
         for n, p in pairs(pages) do p.Visible = (n == name) end
-        if changed then
-            pcall(function()
-                local pg = pages[name]
-                pg.Position = UDim2.new(0, 16, 0, 0)
-                TweenService:Create(pg, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-                    { Position = UDim2.new(0, 0, 0, 0) }):Play()
-            end)
-        end
         pageTitle.Text = name
         for n, t in pairs(tabBtns) do t(n == name) end
         applyFilter()
     end
     U.switch = switch
 
-    local tabDefs = { { "Macro", "●" }, { "Auto", "▶" }, { "Log", "■" } }
+    local tabDefs = { { "Macro", "macro" }, { "Auto", "auto" }, { "Log", "log" } }
     for i, def in ipairs(tabDefs) do
-        local name, glyph = def[1], def[2]
+        local name, icon = def[1], def[2]
         local b = mk("TextButton", {
             Position = UDim2.new(0, 0, 0, 38 + (i - 1) * 34), Size = UDim2.new(1, 0, 0, 30),
             BackgroundColor3 = T.accentDark, BackgroundTransparency = 1, Text = "", BorderSizePixel = 0,
@@ -652,10 +752,10 @@ do
             BackgroundColor3 = T.accent, BorderSizePixel = 0, Visible = false,
         }, b)
         corner(bar, 2)
-        label(b, {
-            Position = UDim2.new(0, 12, 0, 0), Size = UDim2.new(0, 18, 1, 0), Text = glyph,
-            TextColor3 = T.text, Font = FONT_B, TextSize = 12,
-        })
+        local ico = mk("ImageLabel", {
+            Position = UDim2.new(0, 11, 0.5, -9), Size = UDim2.new(0, 18, 0, 18),
+            BackgroundTransparency = 1, Image = ASSETS[icon] or "", ImageColor3 = T.dim,
+        }, b)
         local nm = label(b, {
             Position = UDim2.new(0, 34, 0, 0), Size = UDim2.new(1, -38, 1, 0), Text = name,
             TextXAlignment = LEFT, TextColor3 = T.dim, Font = FONT_B, TextSize = 13,
@@ -663,6 +763,7 @@ do
         tabBtns[name] = function(active)
             b.BackgroundTransparency = active and 0.2 or 1
             bar.Visible = active
+            ico.ImageColor3 = active and T.text or T.dim
             nm.TextColor3 = active and T.text or T.dim
         end
         b.MouseButton1Click:Connect(function() switch(name) end)
@@ -688,7 +789,7 @@ do
 
     -- Halaman Macro
     local pm = pages.Macro
-    recBtn, playBtn = U.pair(pm, "● Record", C.red, "▶ Play", C.green, "record play makro")
+    recBtn, playBtn = U.pair(pm, "Record", C.red, "Play", C.green, "record play makro")
 
     local nr = row(pm, 40, "nama makro save load del")
     nameBox = mk("TextBox", {
@@ -762,6 +863,7 @@ do
     end
 
     switch("Macro")
+    setMenu(true) -- menu terbuka saat pertama execute
 end
 
 local function fmtCash(c) return c and tostring(math.floor(c)) or "?" end
@@ -806,8 +908,8 @@ copyBtn.MouseButton1Click:Connect(function()
 end)
 
 local function refreshButtons()
-    recBtn.Text  = recording and "■ Stop Rec" or "● Record"
-    playBtn.Text = playing and "■ Stop" or "▶ Play"
+    recBtn.Text  = recording and "Stop Rec" or "Record"
+    playBtn.Text = playing and "Stop" or "Play"
 end
 
 ----------------------------------------------------------------
@@ -886,7 +988,7 @@ local function refreshList()
         local b = mk("TextButton", {
             LayoutOrder = i, Size = UDim2.new(1, -6, 0, 22),
             BackgroundColor3 = (n == selectedName) and C.blue or C.gray,
-            Text = ((n == activeName) and "✔ " or "") .. n,
+            Text = ((n == activeName) and "• " or "") .. n,
             TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.Code, TextSize = 12,
             TextXAlignment = Enum.TextXAlignment.Left, BorderSizePixel = 0,
         }, listFrame)
