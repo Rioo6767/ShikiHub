@@ -1,19 +1,16 @@
-
 --[[
-    TD Macro v2.6 (Delta Mobile)
-    Record/Play: Place, Upgrade, Sell, Target
-    Fitur: Save/Load/Delete makro, Auto Play (rejoin), Auto Replay (kirim Again 1x),
-           Auto Speed 1.5x/2x, Auto Vote Difficulty (jeda 7 detik),
-           Anti AFK (ringan), Auto Summon x10, Auto Vote Skip, Sell All @Wave, Match-End Guard,
-           Diagnosis teleport/AFK + Copy Log
+    TD Macro v2.6 (Delta Mobile) - UI gaya hub (sidebar + toggle ungu)
+    Fitur sama persis dengan TD Macro v2.6:
+    Record/Play (Place, Upgrade, Sell, Target), Save/Load/Delete makro,
+    Auto Play, Auto Replay, Auto Speed 1.5x/2x, Auto Vote Difficulty,
+    Anti AFK, Auto Summon x10, Auto Vote Skip, Sell All @Wave,
+    Match-End Guard, Diagnosis + Copy Log
 
-    Perubahan v2.6:
-    - Simulasi aktivitas (lompat/gerak/tombol) dihapus; hanya VirtualUser saat Anti AFK ON
-    - Jeda acak minimum antar aksi (humanGap) + jitter posisi ringan + retry lebih acak
-    - Log diagnosis tambahan saat fase akhir match (event non-RS, attribute, GUI baru)
-    - Tambahan: Auto Summon x10 (RollUnit) dengan tombol ON/OFF di tab Auto
-    - Tambahan: Auto Vote Skip (SkipVote), ON/OFF di tab Auto
-    - Tambahan: Sell All @Wave (jual semua tower sendiri saat wave target), ON/OFF + kolom wave di tab Auto
+    Perubahan: hanya tampilan (UI). Logika tidak diubah.
+    - Tab: Macro | Auto | Log
+    - Kotak "Cari" memfilter fitur
+    - Tombol "-" = minimize, tombol "X" = sembunyikan (muncul bubble "N" untuk buka lagi)
+    - "Unload Skrip" ada di tab Log
 ]]
 
 ----------------------------------------------------------------
@@ -33,14 +30,14 @@ local CONFIG = {
     SpeedRemote      = "GameSpeed",
     SummonRemote     = "RollUnit",
     SummonAmount     = 10,
-    SummonDelay      = 1.5,              -- jeda antar summon (detik)
-    SkipInterval     = 3,                -- interval kirim vote skip (detik)
+    SummonDelay      = 1.5,
+    SkipInterval     = 3,
     RetryDelay       = 0.4,
-    VoteDelay        = 7,                -- jeda sebelum auto vote (detik)
-    ActivityInterval = 25,               -- interval anti AFK ringan (detik)
-    GapMin           = 0.5,              -- jeda minimum antar aksi (detik)
+    VoteDelay        = 7,
+    ActivityInterval = 25,
+    GapMin           = 0.5,
     GapMax           = 1.1,
-    PosJitter        = 0.25,             -- geser posisi place (studs); 0 = mati
+    PosJitter        = 0.25,
     MacroDir         = "TDMacros",
     SettingsFile     = "TDMacro_Settings.json",
     LogFile          = "TDMacro_LastLog.txt",
@@ -64,6 +61,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService        = game:GetService("RunService")
 local UserInputService  = game:GetService("UserInputService")
 local HttpService       = game:GetService("HttpService")
+local TweenService      = game:GetService("TweenService")
 local CoreGui           = game:GetService("CoreGui")
 local VirtualUser       = game:GetService("VirtualUser")
 local LocalPlayer       = Players.LocalPlayer
@@ -98,19 +96,19 @@ local R = {}
 local SpeedRemote
 
 ----------------------------------------------------------------
--- UI
+-- UI (gaya hub: header, sidebar tab + cari, baris toggle ungu)
 ----------------------------------------------------------------
 local C = {
-    red   = Color3.fromRGB(220, 72, 92),
-    green = Color3.fromRGB(25, 190, 145),
-    gray  = Color3.fromRGB(39, 45, 61),
-    blue  = Color3.fromRGB(124, 58, 237),
-    dark  = Color3.fromRGB(13, 16, 25),
+    red   = Color3.fromRGB(190, 55, 70),
+    green = Color3.fromRGB(45, 150, 95),
+    gray  = Color3.fromRGB(34, 32, 46),
+    blue  = Color3.fromRGB(125, 55, 215),
+    dark  = Color3.fromRGB(13, 12, 19),
 }
 local COL = {
-    ok   = Color3.fromRGB(91, 235, 175),
-    bad  = Color3.fromRGB(255, 115, 135),
-    warn = Color3.fromRGB(255, 205, 115),
+    ok   = Color3.fromRGB(110, 230, 150),
+    bad  = Color3.fromRGB(255, 120, 120),
+    warn = Color3.fromRGB(255, 205, 100),
 }
 
 local function mk(class, props, parent)
@@ -120,135 +118,496 @@ local function mk(class, props, parent)
     return o
 end
 local function corner(o, r)
-    mk("UICorner", { CornerRadius = UDim.new(0, r or 8) }, o)
-end
-local function outline(o, color, transparency)
-    mk("UIStroke", {
-        Color = color or Color3.fromRGB(55, 63, 83),
-        Transparency = transparency or 0.35,
-        Thickness = 1,
-    }, o)
-end
-local function btn(parent, text, x, y, w, h, color, size)
-    local b = mk("TextButton", {
-        Position = UDim2.new(0, x, 0, y), Size = UDim2.new(0, w, 0, h),
-        BackgroundColor3 = color, Text = text, TextColor3 = Color3.new(1, 1, 1),
-        Font = Enum.Font.GothamBold, TextSize = size or 13, BorderSizePixel = 0,
-    }, parent)
-    corner(b, 6)
-    return b
+    mk("UICorner", { CornerRadius = UDim.new(0, r or 6) }, o)
 end
 
-local gui = mk("ScreenGui", { Name = "TDMacroUI", ResetOnSpawn = false, DisplayOrder = 999 })
-pcall(function() gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling end)
+local gui, info, addLine
+local recBtn, playBtn, nameBox, saveBtn, loadBtn, delBtn, copyBtn, listFrame
+local U = {}
+
 do
-    local done = false
-    if gethui then
-        local ok, h = pcall(gethui)
-        if ok and h then gui.Parent = h done = true end
+    local T = {
+        bg = Color3.fromRGB(13, 12, 19), row = Color3.fromRGB(22, 21, 31),
+        row2 = Color3.fromRGB(34, 32, 46), input = Color3.fromRGB(10, 9, 15),
+        accent = Color3.fromRGB(150, 70, 255), accentDark = Color3.fromRGB(58, 30, 100),
+        text = Color3.fromRGB(240, 238, 250), dim = Color3.fromRGB(135, 132, 155),
+        line = Color3.fromRGB(80, 45, 140), olive = Color3.fromRGB(44, 48, 36),
+    }
+    local FONT_B, FONT = Enum.Font.GothamBold, Enum.Font.Gotham
+    local LEFT, RIGHT = Enum.TextXAlignment.Left, Enum.TextXAlignment.Right
+
+    local function stroke(o, col, th, tr)
+        return mk("UIStroke", { Color = col or T.line, Thickness = th or 1, Transparency = tr or 0 }, o)
     end
-    if not done then
-        pcall(function() gui.Parent = CoreGui end)
-        if not gui.Parent then gui.Parent = LocalPlayer:WaitForChild("PlayerGui") end
+    local function label(parent, props)
+        props.BackgroundTransparency = 1
+        return mk("TextLabel", props, parent)
     end
-end
 
-local main = mk("Frame", {
-    Name = "Main", Size = UDim2.new(0, 300, 0, 372), Position = UDim2.new(0, 10, 0.15, 0),
-    BackgroundColor3 = C.dark, BorderSizePixel = 0,
-}, gui)
-corner(main, 8)
-
-local title = mk("Frame", {
-    Size = UDim2.new(1, 0, 0, 28), BackgroundColor3 = Color3.fromRGB(38, 42, 54), BorderSizePixel = 0,
-}, main)
-corner(title, 8)
-mk("TextLabel", {
-    Size = UDim2.new(1, -48, 1, 0), Position = UDim2.new(0, 12, 0, 0), BackgroundTransparency = 1,
-    Text = "TD MACRO  /  v2.6", TextXAlignment = Enum.TextXAlignment.Left,
-    TextColor3 = Color3.fromRGB(250, 249, 255), Font = Enum.Font.GothamBold, TextSize = 13,
-}, title)
-local minBtn = btn(title, "–", 268, 5, 24, 22, Color3.fromRGB(52, 58, 76), 16)
-
-local body = mk("Frame", {
-    Position = UDim2.new(0, 0, 0, 32), Size = UDim2.new(1, 0, 1, -32), BackgroundTransparency = 1,
-}, main)
-
-local tabMacro = btn(body, "MACRO", 8, 2, 140, 24, C.blue, 11)
-local tabAuto  = btn(body, "AUTO", 152, 2, 140, 24, C.gray, 11)
-
-local info = mk("TextLabel", {
-    Position = UDim2.new(0, 8, 0, 29), Size = UDim2.new(0, 222, 0, 18), BackgroundTransparency = 1,
-    TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromRGB(190, 200, 225),
-    Font = Enum.Font.Code, TextSize = 11, Text = "Wave - | Cash - | x1",
-}, body)
-local copyBtn = btn(body, "LOG", 234, 29, 58, 18, C.gray, 10)
-
-local pageMacro = mk("Frame", {
-    Position = UDim2.new(0, 0, 0, 50), Size = UDim2.new(1, 0, 0, 294), BackgroundTransparency = 1,
-}, body)
-local pageAuto = mk("Frame", {
-    Position = UDim2.new(0, 0, 0, 50), Size = UDim2.new(1, 0, 0, 294), BackgroundTransparency = 1,
-    Visible = false,
-}, body)
-
-tabMacro.MouseButton1Click:Connect(function()
-    pageMacro.Visible, pageAuto.Visible = true, false
-    tabMacro.BackgroundColor3, tabAuto.BackgroundColor3 = C.blue, C.gray
-end)
-tabAuto.MouseButton1Click:Connect(function()
-    pageMacro.Visible, pageAuto.Visible = false, true
-    tabMacro.BackgroundColor3, tabAuto.BackgroundColor3 = C.gray, C.blue
-end)
-
--- Halaman Macro
-local recBtn  = btn(pageMacro, "● Record", 8, 0, 138, 32, C.red, 14)
-local playBtn = btn(pageMacro, "▶ Play", 154, 0, 138, 32, C.green, 14)
-local nameBox = mk("TextBox", {
-    Position = UDim2.new(0, 8, 0, 38), Size = UDim2.new(0, 112, 0, 24),
-    BackgroundColor3 = Color3.fromRGB(14, 15, 20), TextColor3 = Color3.new(1, 1, 1),
-    PlaceholderText = "nama makro", PlaceholderColor3 = Color3.fromRGB(120, 125, 140),
-    Text = "", Font = Enum.Font.Code, TextSize = 12, ClearTextOnFocus = false, BorderSizePixel = 0,
-}, pageMacro)
-corner(nameBox, 8)
-outline(nameBox, Color3.fromRGB(55, 63, 83), 0.45)
-local saveBtn = btn(pageMacro, "Save", 124, 38, 52, 24, C.blue, 12)
-local loadBtn = btn(pageMacro, "Load", 180, 38, 52, 24, C.green, 12)
-local delBtn  = btn(pageMacro, "Del", 236, 38, 56, 24, C.red, 12)
-
-local listFrame = mk("ScrollingFrame", {
-    Position = UDim2.new(0, 8, 0, 66), Size = UDim2.new(0, 284, 0, 50),
-    BackgroundColor3 = Color3.fromRGB(14, 15, 20), BorderSizePixel = 0, ScrollBarThickness = 3,
-    CanvasSize = UDim2.new(0, 0, 0, 0), AutomaticCanvasSize = Enum.AutomaticSize.Y,
-}, pageMacro)
-corner(listFrame, 8)
-outline(listFrame, Color3.fromRGB(55, 63, 83), 0.55)
-mk("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 2) }, listFrame)
-
-local console = mk("ScrollingFrame", {
-    Position = UDim2.new(0, 8, 0, 120), Size = UDim2.new(0, 284, 0, 108),
-    BackgroundColor3 = Color3.fromRGB(14, 15, 20), BorderSizePixel = 0, ScrollBarThickness = 4,
-    CanvasSize = UDim2.new(0, 0, 0, 0), AutomaticCanvasSize = Enum.AutomaticSize.Y,
-}, pageMacro)
-corner(console, 8)
-outline(console, Color3.fromRGB(55, 63, 83), 0.55)
-mk("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 1) }, console)
-
-local lineOrder = 0
-local function addLine(text, color)
-    lineOrder = lineOrder + 1
-    mk("TextLabel", {
-        LayoutOrder = lineOrder, Size = UDim2.new(1, -6, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
-        BackgroundTransparency = 1, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left,
-        TextYAlignment = Enum.TextYAlignment.Top, Font = Enum.Font.Code, TextSize = 11,
-        TextColor3 = color or Color3.fromRGB(210, 215, 230), Text = text,
-    }, console)
-    local labels = {}
-    for _, k in ipairs(console:GetChildren()) do
-        if k:IsA("TextLabel") then table.insert(labels, k) end
+    gui = mk("ScreenGui", { Name = "TDMacroUI", ResetOnSpawn = false, DisplayOrder = 999 })
+    pcall(function() gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling end)
+    do
+        local done = false
+        if gethui then
+            local ok, h = pcall(gethui)
+            if ok and h then gui.Parent = h done = true end
+        end
+        if not done then
+            pcall(function() gui.Parent = CoreGui end)
+            if not gui.Parent then gui.Parent = LocalPlayer:WaitForChild("PlayerGui") end
+        end
     end
-    if #labels > 100 then labels[1]:Destroy() end
-    task.defer(function() pcall(function() console.CanvasPosition = Vector2.new(0, 1e6) end) end)
+
+    local W, H = 480, 300
+    local main = mk("Frame", {
+        Name = "Main", Size = UDim2.new(0, W, 0, H),
+        Position = UDim2.new(0.5, -W / 2, 0.5, -H / 2),
+        BackgroundColor3 = T.bg, BackgroundTransparency = 0.04, BorderSizePixel = 0,
+        ClipsDescendants = true,
+    }, gui)
+    corner(main, 10)
+    stroke(main, T.line, 1, 0.4)
+
+    -- Header
+    local header = mk("Frame", { Size = UDim2.new(1, 0, 0, 38), BackgroundTransparency = 1 }, main)
+    local logo = mk("TextLabel", {
+        Position = UDim2.new(0, 10, 0, 5), Size = UDim2.new(0, 28, 0, 28),
+        BackgroundColor3 = T.accent, Text = "N", TextColor3 = Color3.new(1, 1, 1),
+        Font = FONT_B, TextSize = 18, BorderSizePixel = 0,
+    }, header)
+    corner(logo, 8)
+    local pill = mk("TextLabel", {
+        Position = UDim2.new(0, 46, 0, 6), Size = UDim2.new(0, 220, 0, 26),
+        BackgroundColor3 = T.row, Text = "NexoHub  •  TD Macro v2.6",
+        TextColor3 = T.text, Font = FONT_B, TextSize = 12, BorderSizePixel = 0,
+    }, header)
+    corner(pill, 13)
+    stroke(pill, T.line, 1, 0.2)
+    local minBtn = mk("TextButton", {
+        Position = UDim2.new(1, -66, 0, 6), Size = UDim2.new(0, 28, 0, 26), BackgroundTransparency = 1,
+        Text = "–", TextColor3 = T.text, Font = FONT_B, TextSize = 20,
+    }, header)
+    local closeBtn = mk("TextButton", {
+        Position = UDim2.new(1, -36, 0, 6), Size = UDim2.new(0, 28, 0, 26), BackgroundTransparency = 1,
+        Text = "X", TextColor3 = T.text, Font = FONT_B, TextSize = 16,
+    }, header)
+    local sep = mk("Frame", {
+        Position = UDim2.new(0, 0, 0, 38), Size = UDim2.new(1, 0, 0, 1),
+        BackgroundColor3 = T.accent, BorderSizePixel = 0,
+    }, main)
+    pcall(function()
+        mk("UIGradient", { Transparency = NumberSequence.new({
+            NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.2),
+            NumberSequenceKeypoint.new(1, 1),
+        }) }, sep)
+    end)
+
+    local bodyF = mk("Frame", {
+        Position = UDim2.new(0, 0, 0, 40), Size = UDim2.new(1, 0, 1, -40), BackgroundTransparency = 1,
+    }, main)
+
+    -- Bubble untuk membuka lagi setelah "X"
+    local bubble = mk("TextButton", {
+        Visible = false, Position = UDim2.new(0, 12, 0.45, 0), Size = UDim2.new(0, 40, 0, 40),
+        BackgroundColor3 = T.accent, Text = "N", TextColor3 = Color3.new(1, 1, 1),
+        Font = FONT_B, TextSize = 22, BorderSizePixel = 0,
+    }, gui)
+    corner(bubble, 12)
+
+    local minimized = false
+    minBtn.MouseButton1Click:Connect(function()
+        minimized = not minimized
+        bodyF.Visible = not minimized
+        sep.Visible = not minimized
+        main.Size = minimized and UDim2.new(0, W, 0, 38) or UDim2.new(0, W, 0, H)
+        minBtn.Text = minimized and "+" or "–"
+    end)
+    closeBtn.MouseButton1Click:Connect(function()
+        main.Visible = false
+        bubble.Visible = true
+    end)
+    bubble.MouseButton1Click:Connect(function()
+        main.Visible = true
+        bubble.Visible = false
+    end)
+
+    -- Drag dari header
+    do
+        local dragging, dragStart, startPos
+        track(header.InputBegan:Connect(function(input)
+            if input.UserInputType == Enum.UserInputType.MouseButton1
+            or input.UserInputType == Enum.UserInputType.Touch then
+                dragging, dragStart, startPos = true, input.Position, main.Position
+                input.Changed:Connect(function()
+                    if input.UserInputState == Enum.UserInputState.End then dragging = false end
+                end)
+            end
+        end))
+        track(UserInputService.InputChanged:Connect(function(input)
+            if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement
+            or input.UserInputType == Enum.UserInputType.Touch) then
+                local d = input.Position - dragStart
+                main.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + d.X,
+                                          startPos.Y.Scale, startPos.Y.Offset + d.Y)
+            end
+        end))
+    end
+
+    -- Sidebar
+    local side = mk("Frame", {
+        Position = UDim2.new(0, 8, 0, 6), Size = UDim2.new(0, 124, 1, -12), BackgroundTransparency = 1,
+    }, bodyF)
+    local search = mk("TextBox", {
+        Size = UDim2.new(1, 0, 0, 30), BackgroundColor3 = T.row, Text = "",
+        PlaceholderText = "Cari", PlaceholderColor3 = T.dim, TextColor3 = T.text,
+        Font = FONT_B, TextSize = 13, ClearTextOnFocus = false, BorderSizePixel = 0,
+        TextXAlignment = LEFT,
+    }, side)
+    corner(search, 8)
+    stroke(search, T.line, 1, 0.5)
+    mk("UIPadding", { PaddingLeft = UDim.new(0, 10) }, search)
+
+    -- Konten
+    local content = mk("Frame", {
+        Position = UDim2.new(0, 140, 0, 6), Size = UDim2.new(1, -148, 1, -12), BackgroundTransparency = 1,
+    }, bodyF)
+    local pageTitle = label(content, {
+        Position = UDim2.new(0, 2, 0, 0), Size = UDim2.new(0, 70, 0, 28), Text = "Macro",
+        TextXAlignment = LEFT, TextColor3 = T.text, Font = FONT_B, TextSize = 20,
+    })
+    info = label(content, {
+        Position = UDim2.new(0, 74, 0, 5), Size = UDim2.new(1, -76, 0, 18),
+        TextXAlignment = RIGHT, TextColor3 = T.dim, Font = Enum.Font.Code, TextSize = 11,
+        Text = "Wave - | Cash - | x1", TextTruncate = Enum.TextTruncate.AtEnd,
+    })
+    local host = mk("Frame", {
+        Position = UDim2.new(0, 0, 0, 32), Size = UDim2.new(1, 0, 1, -32), BackgroundTransparency = 1,
+    }, content)
+
+    local pages, order, rows = {}, {}, {}
+    local function newPage(name, scroll)
+        local p
+        if scroll then
+            p = mk("ScrollingFrame", {
+                Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, BorderSizePixel = 0,
+                ScrollBarThickness = 3, ScrollBarImageColor3 = T.accent,
+                CanvasSize = UDim2.new(0, 0, 0, 0), AutomaticCanvasSize = Enum.AutomaticSize.Y,
+                Visible = false,
+            }, host)
+            mk("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 4) }, p)
+        else
+            p = mk("Frame", { Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Visible = false }, host)
+        end
+        pages[name] = p
+        order[p] = 0
+        return p
+    end
+    newPage("Macro", true)
+    newPage("Auto", true)
+    newPage("Log", false)
+    U.pages = pages
+
+    local function row(page, h, key)
+        order[page] = order[page] + 1
+        local r = mk("Frame", {
+            LayoutOrder = order[page], Size = UDim2.new(1, -8, 0, h),
+            BackgroundColor3 = T.row, BorderSizePixel = 0,
+        }, page)
+        corner(r, 6)
+        rows[#rows + 1] = { f = r, key = string.lower(key or ""), page = page }
+        return r
+    end
+    local function rowTexts(r, title, desc, rightPad)
+        label(r, {
+            Position = UDim2.new(0, 12, 0, desc and 7 or 0),
+            Size = UDim2.new(1, -(rightPad + 12), 0, desc and 18 or 38),
+            Text = title, TextXAlignment = LEFT, TextColor3 = T.text, Font = FONT_B, TextSize = 13,
+        })
+        if desc then
+            label(r, {
+                Position = UDim2.new(0, 12, 0, 25), Size = UDim2.new(1, -(rightPad + 12), 0, 22),
+                Text = desc, TextXAlignment = LEFT, TextYAlignment = Enum.TextYAlignment.Top,
+                TextWrapped = true, TextColor3 = T.dim, Font = FONT, TextSize = 11,
+            })
+        end
+    end
+
+    -- Toggle (pill ungu seperti di video)
+    function U.toggle(page, title, desc, cb)
+        local r = row(page, desc and 52 or 38, title .. " " .. (desc or ""))
+        local click = mk("TextButton", { Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Text = "" }, r)
+        rowTexts(r, title, desc, 64)
+        local pillF = mk("Frame", {
+            Position = UDim2.new(1, -54, 0.5, -11), Size = UDim2.new(0, 42, 0, 22),
+            BackgroundColor3 = T.accentDark, BorderSizePixel = 0,
+        }, r)
+        corner(pillF, 11)
+        stroke(pillF, T.accent, 1, 0.3)
+        local knob = mk("Frame", {
+            Position = UDim2.new(0, 3, 0.5, -8), Size = UDim2.new(0, 16, 0, 16),
+            BackgroundColor3 = Color3.fromRGB(235, 232, 245), BorderSizePixel = 0,
+        }, pillF)
+        corner(knob, 8)
+        local on = false
+        local function set(v, silent)
+            on = v and true or false
+            pcall(function()
+                TweenService:Create(knob, TweenInfo.new(0.12), {
+                    Position = on and UDim2.new(1, -19, 0.5, -8) or UDim2.new(0, 3, 0.5, -8),
+                }):Play()
+            end)
+            pillF.BackgroundColor3 = on and T.accent or T.accentDark
+            if not silent and cb then cb(on) end
+        end
+        click.MouseButton1Click:Connect(function() set(not on) end)
+        set(false, true)
+        return set
+    end
+
+    -- Tombol lebar (seperti "Steal One Now")
+    function U.button(page, text, cb, color)
+        local r = row(page, 36, text)
+        local b = mk("TextButton", {
+            Size = UDim2.new(1, 0, 1, 0), BackgroundColor3 = color or T.olive,
+            Text = text, TextColor3 = T.text, Font = FONT_B, TextSize = 13, BorderSizePixel = 0,
+        }, r)
+        corner(b, 6)
+        if cb then b.MouseButton1Click:Connect(cb) end
+        return b
+    end
+
+    -- Dua tombol sebaris
+    function U.pair(page, ta, ca, tb, cb2, key)
+        local r = row(page, 42, key)
+        local a = mk("TextButton", {
+            Position = UDim2.new(0, 6, 0.5, -16), Size = UDim2.new(0.5, -9, 0, 32),
+            BackgroundColor3 = ca, Text = ta, TextColor3 = Color3.new(1, 1, 1),
+            Font = FONT_B, TextSize = 14, BorderSizePixel = 0,
+        }, r)
+        corner(a, 6)
+        local b = mk("TextButton", {
+            Position = UDim2.new(0.5, 3, 0.5, -16), Size = UDim2.new(0.5, -9, 0, 32),
+            BackgroundColor3 = cb2, Text = tb, TextColor3 = Color3.new(1, 1, 1),
+            Font = FONT_B, TextSize = 14, BorderSizePixel = 0,
+        }, r)
+        corner(b, 6)
+        return a, b
+    end
+
+    -- Baris dengan kotak angka (seperti "300" di video)
+    function U.numRow(page, title, desc, initial)
+        local r = row(page, desc and 52 or 38, title .. " " .. (desc or ""))
+        rowTexts(r, title, desc, 80)
+        local box = mk("TextBox", {
+            Position = UDim2.new(1, -68, 0.5, -13), Size = UDim2.new(0, 56, 0, 26),
+            BackgroundColor3 = T.input, Text = tostring(initial), TextColor3 = T.text,
+            Font = FONT_B, TextSize = 13, ClearTextOnFocus = false, BorderSizePixel = 0,
+        }, r)
+        corner(box, 6)
+        stroke(box, T.accent, 1, 0.2)
+        return box
+    end
+
+    -- Grup yang bisa dibuka (chevron)
+    function U.group(page, title, valueText)
+        order[page] = order[page] + 1
+        local g = mk("Frame", {
+            LayoutOrder = order[page], Size = UDim2.new(1, -8, 0, 38),
+            AutomaticSize = Enum.AutomaticSize.Y, BackgroundColor3 = T.row,
+            BorderSizePixel = 0, ClipsDescendants = true,
+        }, page)
+        corner(g, 6)
+        rows[#rows + 1] = { f = g, key = string.lower(title), page = page }
+        mk("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder }, g)
+        local head = mk("TextButton", {
+            LayoutOrder = 0, Size = UDim2.new(1, 0, 0, 38), BackgroundTransparency = 1, Text = "",
+        }, g)
+        label(head, {
+            Position = UDim2.new(0, 12, 0, 0), Size = UDim2.new(1, -120, 1, 0), Text = title,
+            TextXAlignment = LEFT, TextColor3 = T.text, Font = FONT_B, TextSize = 13,
+        })
+        local val = label(head, {
+            Position = UDim2.new(1, -104, 0, 0), Size = UDim2.new(0, 80, 1, 0), Text = valueText or "",
+            TextXAlignment = RIGHT, TextColor3 = T.accent, Font = FONT_B, TextSize = 12,
+        })
+        local chev = label(head, {
+            Position = UDim2.new(1, -22, 0, 0), Size = UDim2.new(0, 16, 1, 0), Text = "›",
+            TextColor3 = T.text, Font = FONT_B, TextSize = 18,
+        })
+        local body = mk("Frame", {
+            LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
+            BackgroundTransparency = 1, Visible = false,
+        }, g)
+        mk("UIListLayout", {
+            SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 3),
+            HorizontalAlignment = Enum.HorizontalAlignment.Center,
+        }, body)
+        mk("UIPadding", { PaddingBottom = UDim.new(0, 6) }, body)
+        head.MouseButton1Click:Connect(function()
+            body.Visible = not body.Visible
+            chev.Text = body.Visible and "v" or "›"
+        end)
+        return body, function(t) val.Text = tostring(t) end
+    end
+    function U.groupItem(body, text)
+        local b = mk("TextButton", {
+            LayoutOrder = #body:GetChildren(), Size = UDim2.new(1, -16, 0, 28),
+            BackgroundColor3 = T.row2, Text = text, TextColor3 = T.text,
+            Font = FONT_B, TextSize = 12, BorderSizePixel = 0,
+        }, body)
+        corner(b, 6)
+        return b
+    end
+
+    -- Tab sidebar
+    local tabBtns = {}
+    local current = "Macro"
+
+    local function applyFilter()
+        local q = string.lower(search.Text)
+        for _, r in ipairs(rows) do
+            r.f.Visible = (q == "") or (string.find(r.key, q, 1, true) ~= nil)
+        end
+    end
+    local function switch(name)
+        current = name
+        for n, p in pairs(pages) do p.Visible = (n == name) end
+        pageTitle.Text = name
+        for n, t in pairs(tabBtns) do t(n == name) end
+        applyFilter()
+    end
+    U.switch = switch
+
+    local tabDefs = { { "Macro", "●" }, { "Auto", "▶" }, { "Log", "■" } }
+    for i, def in ipairs(tabDefs) do
+        local name, glyph = def[1], def[2]
+        local b = mk("TextButton", {
+            Position = UDim2.new(0, 0, 0, 38 + (i - 1) * 34), Size = UDim2.new(1, 0, 0, 30),
+            BackgroundColor3 = T.accentDark, BackgroundTransparency = 1, Text = "", BorderSizePixel = 0,
+        }, side)
+        corner(b, 6)
+        local bar = mk("Frame", {
+            Position = UDim2.new(0, 0, 0.5, -8), Size = UDim2.new(0, 3, 0, 16),
+            BackgroundColor3 = T.accent, BorderSizePixel = 0, Visible = false,
+        }, b)
+        corner(bar, 2)
+        label(b, {
+            Position = UDim2.new(0, 12, 0, 0), Size = UDim2.new(0, 18, 1, 0), Text = glyph,
+            TextColor3 = T.text, Font = FONT_B, TextSize = 12,
+        })
+        local nm = label(b, {
+            Position = UDim2.new(0, 34, 0, 0), Size = UDim2.new(1, -38, 1, 0), Text = name,
+            TextXAlignment = LEFT, TextColor3 = T.dim, Font = FONT_B, TextSize = 13,
+        })
+        tabBtns[name] = function(active)
+            b.BackgroundTransparency = active and 0.2 or 1
+            bar.Visible = active
+            nm.TextColor3 = active and T.text or T.dim
+        end
+        b.MouseButton1Click:Connect(function() switch(name) end)
+    end
+
+    search:GetPropertyChangedSignal("Text"):Connect(function()
+        applyFilter()
+        if search.Text ~= "" then
+            local here, first = false, nil
+            for _, r in ipairs(rows) do
+                if r.f.Visible then
+                    if r.page == pages[current] then here = true break end
+                    first = first or r.page
+                end
+            end
+            if not here and first then
+                for n, p in pairs(pages) do
+                    if p == first then switch(n) break end
+                end
+            end
+        end
+    end)
+
+    -- Halaman Macro
+    local pm = pages.Macro
+    recBtn, playBtn = U.pair(pm, "● Record", C.red, "▶ Play", C.green, "record play makro")
+
+    local nr = row(pm, 40, "nama makro save load del")
+    nameBox = mk("TextBox", {
+        Position = UDim2.new(0, 8, 0.5, -14), Size = UDim2.new(1, -196, 0, 28),
+        BackgroundColor3 = T.input, TextColor3 = T.text,
+        PlaceholderText = "nama makro", PlaceholderColor3 = T.dim,
+        Text = "", Font = Enum.Font.Code, TextSize = 12, ClearTextOnFocus = false, BorderSizePixel = 0,
+        TextXAlignment = LEFT,
+    }, nr)
+    corner(nameBox, 6)
+    stroke(nameBox, T.line, 1, 0.5)
+    local function smallBtn(text, x, color)
+        local b = mk("TextButton", {
+            Position = UDim2.new(1, x, 0.5, -14), Size = UDim2.new(0, 56, 0, 28),
+            BackgroundColor3 = color, Text = text, TextColor3 = Color3.new(1, 1, 1),
+            Font = FONT_B, TextSize = 12, BorderSizePixel = 0,
+        }, nr)
+        corner(b, 6)
+        return b
+    end
+    saveBtn = smallBtn("Save", -182, C.blue)
+    loadBtn = smallBtn("Load", -122, C.green)
+    delBtn  = smallBtn("Del", -62, C.red)
+
+    local lrw = row(pm, 96, "makro tersimpan daftar list")
+    listFrame = mk("ScrollingFrame", {
+        Position = UDim2.new(0, 6, 0, 6), Size = UDim2.new(1, -12, 1, -12),
+        BackgroundColor3 = T.input, BorderSizePixel = 0, ScrollBarThickness = 3,
+        ScrollBarImageColor3 = T.accent,
+        CanvasSize = UDim2.new(0, 0, 0, 0), AutomaticCanvasSize = Enum.AutomaticSize.Y,
+    }, lrw)
+    corner(listFrame, 6)
+    mk("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 2) }, listFrame)
+
+    -- Halaman Log
+    local pl = pages.Log
+    local lbar = mk("Frame", { Size = UDim2.new(1, 0, 0, 32), BackgroundTransparency = 1 }, pl)
+    rows[#rows + 1] = { f = lbar, key = "copy log unload skrip salin", page = pl }
+    copyBtn = mk("TextButton", {
+        Size = UDim2.new(0.5, -4, 1, 0), BackgroundColor3 = T.olive, Text = "Copy Log",
+        TextColor3 = T.text, Font = FONT_B, TextSize = 13, BorderSizePixel = 0,
+    }, lbar)
+    corner(copyBtn, 6)
+    local unloadBtn = mk("TextButton", {
+        Position = UDim2.new(0.5, 4, 0, 0), Size = UDim2.new(0.5, -4, 1, 0),
+        BackgroundColor3 = C.red, Text = "Unload Skrip", TextColor3 = Color3.new(1, 1, 1),
+        Font = FONT_B, TextSize = 13, BorderSizePixel = 0,
+    }, lbar)
+    corner(unloadBtn, 6)
+    unloadBtn.MouseButton1Click:Connect(function()
+        if env.__TDMacroCleanup then pcall(env.__TDMacroCleanup) end
+    end)
+
+    local console = mk("ScrollingFrame", {
+        Position = UDim2.new(0, 0, 0, 38), Size = UDim2.new(1, 0, 1, -38),
+        BackgroundColor3 = T.input, BorderSizePixel = 0, ScrollBarThickness = 4,
+        ScrollBarImageColor3 = T.accent,
+        CanvasSize = UDim2.new(0, 0, 0, 0), AutomaticCanvasSize = Enum.AutomaticSize.Y,
+    }, pl)
+    corner(console, 6)
+    mk("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 1) }, console)
+
+    local lineOrder = 0
+    addLine = function(text, color)
+        lineOrder = lineOrder + 1
+        mk("TextLabel", {
+            LayoutOrder = lineOrder, Size = UDim2.new(1, -6, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
+            BackgroundTransparency = 1, TextWrapped = true, TextXAlignment = LEFT,
+            TextYAlignment = Enum.TextYAlignment.Top, Font = Enum.Font.Code, TextSize = 11,
+            TextColor3 = color or Color3.fromRGB(210, 215, 230), Text = text,
+        }, console)
+        local labels = {}
+        for _, k in ipairs(console:GetChildren()) do
+            if k:IsA("TextLabel") then table.insert(labels, k) end
+        end
+        if #labels > 100 then labels[1]:Destroy() end
+        task.defer(function() pcall(function() console.CanvasPosition = Vector2.new(0, 1e6) end) end)
+    end
+
+    switch("Macro")
 end
 
 local function fmtCash(c) return c and tostring(math.floor(c)) or "?" end
@@ -291,36 +650,6 @@ copyBtn.MouseButton1Click:Connect(function()
     elseif toclipboard then ok = pcall(toclipboard, txt) end
     log(ok and "Log disalin ke clipboard." or "Executor tidak support clipboard.", ok and COL.ok or COL.bad)
 end)
-
-local minimized = false
-minBtn.MouseButton1Click:Connect(function()
-    minimized = not minimized
-    body.Visible = not minimized
-    main.Size = minimized and UDim2.new(0, 150, 0, 32) or UDim2.new(0, 300, 0, 372)
-    minBtn.Text = minimized and "+" or "–"
-end)
-
--- Drag hanya dari title bar
-do
-    local dragging, dragStart, startPos
-    track(title.InputBegan:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1
-        or input.UserInputType == Enum.UserInputType.Touch then
-            dragging, dragStart, startPos = true, input.Position, main.Position
-            input.Changed:Connect(function()
-                if input.UserInputState == Enum.UserInputState.End then dragging = false end
-            end)
-        end
-    end))
-    track(UserInputService.InputChanged:Connect(function(input)
-        if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement
-        or input.UserInputType == Enum.UserInputType.Touch) then
-            local d = input.Position - dragStart
-            main.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + d.X,
-                                      startPos.Y.Scale, startPos.Y.Offset + d.Y)
-        end
-    end))
-end
 
 local function refreshButtons()
     recBtn.Text  = recording and "■ Stop Rec" or "● Record"
@@ -401,7 +730,7 @@ local function refreshList()
     end
     for i, n in ipairs(listMacros()) do
         local b = mk("TextButton", {
-            LayoutOrder = i, Size = UDim2.new(1, -6, 0, 20),
+            LayoutOrder = i, Size = UDim2.new(1, -6, 0, 22),
             BackgroundColor3 = (n == selectedName) and C.blue or C.gray,
             Text = ((n == activeName) and "✔ " or "") .. n,
             TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.Code, TextSize = 12,
@@ -866,7 +1195,7 @@ local function waitFor(tok, cond)
     return active(tok)
 end
 
--- Jeda acak minimum antar aksi (supaya tidak beruntun terlalu rapat/teratur)
+-- Jeda acak minimum antar aksi
 local lastInvoke = 0
 local function humanGap()
     local gap = CONFIG.GapMin + math.random() * (CONFIG.GapMax - CONFIG.GapMin)
@@ -1281,8 +1610,6 @@ local function monitorAfkRemotes()
     if n == 0 then log("Tidak ada remote bernama 'afk' di ReplicatedStorage.") end
 end
 
--- Event dari server -> klien. Dicatat saat fase akhir match, atau jika namanya
--- berbau afk/teleport/lobby/kick/zone.
 local lastEvLog = {}
 local function evSummary(...)
     local t = table.pack(...)
@@ -1326,7 +1653,6 @@ track(LocalPlayer.Idled:Connect(function(t)
     log("Roblox Idled event: idle " .. tostring(t) .. "s", COL.bad)
 end))
 
--- Objek bernama "AFK" di workspace (untuk tahu posisi AFK zone)
 local afkParts = {}
 local function findAfkParts()
     local n = 0
@@ -1345,7 +1671,6 @@ local function findAfkParts()
     if n == 0 then log("Tidak ada objek bernama 'AFK' di workspace.") end
 end
 
--- Value / Attribute pemain yang berbau afk
 local function watchPlayerAfk()
     for _, d in ipairs(LocalPlayer:GetDescendants()) do
         if d:IsA("ValueBase") and string.find(string.lower(d.Name), "afk", 1, true) then
@@ -1363,7 +1688,6 @@ local function watchPlayerAfk()
     end))
 end
 
--- Diagnosis tambahan (v2.6): yang berubah saat fase akhir match
 local function watchExtra()
     local n = 0
     for _, d in ipairs(game:GetDescendants()) do
@@ -1535,33 +1859,24 @@ delBtn.MouseButton1Click:Connect(function()
 end)
 
 ----------------------------------------------------------------
--- HALAMAN AUTO (toggle)
+-- HALAMAN AUTO (toggle ala hub)
 ----------------------------------------------------------------
-local function makeToggle(label, x, y, w, onChange)
-    local b = btn(pageAuto, label, x, y, w, 28, C.gray, 12)
-    local on = false
-    local function set(v, silent)
-        on = v and true or false
-        b.Text = label .. ": " .. (on and "ON" or "OFF")
-        b.BackgroundColor3 = on and C.green or C.gray
-        if not silent and onChange then onChange(on) end
-    end
-    b.MouseButton1Click:Connect(function() set(not on) end)
-    set(false, true)
-    return set
+local pageAuto = U.pages.Auto
+local function makeToggle(title, desc, onChange)
+    return U.toggle(pageAuto, title, desc, onChange)
 end
 
 local setSpeed15, setSpeed2
 
-local setAutoPlay = makeToggle("Auto Play Makro", 8, 0, 284, function(v)
+local setAutoPlay = makeToggle("Auto Play Makro", "Jalankan makro otomatis saat match baru", function(v)
     settings.autoPlay = v saveSettings()
     log("Auto Play makro: " .. (v and "ON" or "OFF"), COL.warn)
 end)
-local setAutoReplay = makeToggle("Auto Replay", 8, 32, 284, function(v)
+local setAutoReplay = makeToggle("Auto Replay", "Kirim Again 1x saat match selesai", function(v)
     settings.autoReplay = v saveSettings()
     log("Auto Replay: " .. (v and "ON" or "OFF"), COL.warn)
 end)
-setSpeed15 = makeToggle("Auto Speed x1.5", 8, 64, 284, function(v)
+setSpeed15 = makeToggle("Auto Speed x1.5", nil, function(v)
     if v then
         settings.autoSpeed = 1.5
         setSpeed2(false, true)
@@ -1571,7 +1886,7 @@ setSpeed15 = makeToggle("Auto Speed x1.5", 8, 64, 284, function(v)
     end
     saveSettings()
 end)
-setSpeed2 = makeToggle("Auto Speed x2", 8, 96, 284, function(v)
+setSpeed2 = makeToggle("Auto Speed x2", nil, function(v)
     if v then
         settings.autoSpeed = 2
         setSpeed15(false, true)
@@ -1581,44 +1896,62 @@ setSpeed2 = makeToggle("Auto Speed x2", 8, 96, 284, function(v)
     end
     saveSettings()
 end)
-local setAutoVote = makeToggle("Auto Vote", 8, 128, 170, function(v)
+
+local speedModeBtn = U.button(pageAuto, "Hitung speed: Auto", function()
+    if speedMode == "auto" then speedMode = 1
+    elseif speedMode == 1 then speedMode = 1.5
+    elseif speedMode == 1.5 then speedMode = 2
+    elseif speedMode == 2 then speedMode = 3
+    else speedMode = "auto" end
+    U.speedModeBtn.Text = "Hitung speed: " .. (speedMode == "auto" and "Auto" or ("x" .. speedMode))
+    log("Mode hitung speed: " .. tostring(speedMode))
+end)
+U.speedModeBtn = speedModeBtn
+
+local setAutoVote = makeToggle("Auto Vote", "Vote difficulty otomatis (jeda 7 detik)", function(v)
     settings.autoVote = v saveSettings()
     if v then scheduleVote() end
 end)
-local diffBtn = btn(pageAuto, "Diff: Medium", 182, 128, 110, 28, C.blue, 12)
-diffBtn.MouseButton1Click:Connect(function()
-    local idx = 1
-    for i, d in ipairs(DIFFS) do if d == settings.difficulty then idx = i end end
-    settings.difficulty = DIFFS[(idx % #DIFFS) + 1]
-    diffBtn.Text = "Diff: " .. settings.difficulty
-    saveSettings()
-end)
-local setAntiAfkToggle = makeToggle("Anti AFK", 8, 160, 138, function(v)
+
+local diffBody, diffSetValue = U.group(pageAuto, "Difficulty", settings.difficulty)
+local diffOpts = {}
+local setDifficulty
+setDifficulty = function(d, silent)
+    settings.difficulty = d
+    diffSetValue(d)
+    for n, b in pairs(diffOpts) do
+        b.BackgroundColor3 = (n == d) and C.blue or Color3.fromRGB(34, 32, 46)
+    end
+    if not silent then saveSettings() end
+end
+for _, d in ipairs(DIFFS) do
+    local b = U.groupItem(diffBody, d)
+    diffOpts[d] = b
+    b.MouseButton1Click:Connect(function() setDifficulty(d, false) end)
+end
+
+local setAntiAfkToggle = makeToggle("Anti AFK", "Ringan, hanya VirtualUser", function(v)
     settings.antiAfk = v
     setAntiAfk(v)
     saveSettings()
     log("Anti AFK: " .. (v and "ON" or "OFF"), COL.warn)
 end)
-local setAutoSummon = makeToggle("Summon x" .. CONFIG.SummonAmount, 154, 160, 138, function(v)
+local setAutoSummon = makeToggle("Auto Summon x" .. CONFIG.SummonAmount, "Roll unit otomatis (di lobby)", function(v)
     settings.autoSummon = v
     saveSettings()
     log("Auto Summon x" .. CONFIG.SummonAmount .. ": " .. (v and "ON" or "OFF"), COL.warn)
 end)
-local sellBox
-local setSellAll = makeToggle("Sell All @Wave", 8, 192, 170, function(v)
+local setAutoSkip = makeToggle("Auto Vote Skip", "Vote skip wave otomatis", function(v)
+    settings.autoSkip = v
+    saveSettings()
+    log("Auto Vote Skip: " .. (v and "ON" or "OFF"), COL.warn)
+end)
+local setSellAll = makeToggle("Sell All @Wave", "Jual semua tower sendiri saat wave target", function(v)
     settings.sellAll = v
     saveSettings()
     log("Sell All @Wave " .. tostring(settings.sellWave) .. ": " .. (v and "ON" or "OFF"), COL.warn)
 end)
-sellBox = mk("TextBox", {
-    Position = UDim2.new(0, 182, 0, 192), Size = UDim2.new(0, 110, 0, 28),
-    BackgroundColor3 = Color3.fromRGB(14, 15, 20), TextColor3 = Color3.new(1, 1, 1),
-    PlaceholderText = "wave", PlaceholderColor3 = Color3.fromRGB(120, 125, 140),
-    Text = tostring(settings.sellWave), Font = Enum.Font.Code, TextSize = 13,
-    ClearTextOnFocus = false, BorderSizePixel = 0,
-}, pageAuto)
-corner(sellBox, 8)
-outline(sellBox, Color3.fromRGB(55, 63, 83), 0.45)
+local sellBox = U.numRow(pageAuto, "Wave target", "Minimal wave 2", settings.sellWave)
 sellBox.FocusLost:Connect(function()
     local n = math.floor(tonumber(sellBox.Text) or 0)
     if n >= 2 then
@@ -1629,21 +1962,6 @@ sellBox.FocusLost:Connect(function()
         log("Wave tidak valid (minimal 2).", COL.bad)
     end
     sellBox.Text = tostring(settings.sellWave)
-end)
-local speedModeBtn = btn(pageAuto, "Hitung speed: Auto", 8, 224, 284, 28, C.gray, 12)
-local setAutoSkip = makeToggle("Auto Vote Skip", 8, 256, 284, function(v)
-    settings.autoSkip = v
-    saveSettings()
-    log("Auto Vote Skip: " .. (v and "ON" or "OFF"), COL.warn)
-end)
-speedModeBtn.MouseButton1Click:Connect(function()
-    if speedMode == "auto" then speedMode = 1
-    elseif speedMode == 1 then speedMode = 1.5
-    elseif speedMode == 1.5 then speedMode = 2
-    elseif speedMode == 2 then speedMode = 3
-    else speedMode = "auto" end
-    speedModeBtn.Text = "Hitung speed: " .. (speedMode == "auto" and "Auto" or ("x" .. speedMode))
-    log("Mode hitung speed: " .. tostring(speedMode))
 end)
 
 ----------------------------------------------------------------
@@ -1843,7 +2161,8 @@ task.spawn(function()
     setAutoSkip(settings.autoSkip, true)
     setSellAll(settings.sellAll, true)
     sellBox.Text = tostring(settings.sellWave)
-    diffBtn.Text = "Diff: " .. tostring(settings.difficulty)
+    if not table.find(DIFFS, settings.difficulty) then settings.difficulty = "Medium" end
+    setDifficulty(settings.difficulty, true)
 
     if settings.selected then
         local d = readMacro(settings.selected)
